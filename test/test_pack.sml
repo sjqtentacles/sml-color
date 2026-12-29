@@ -78,6 +78,10 @@ struct
                  ("#00ff0000", C.toHex (rgba (nan,1.0,0.0,nan)) handle _ => "raised")
       val () = Harness.checkString "toHexRgb NaN"
                  ("#0000ff", C.toHexRgb (rgb (nan,0.0,1.0)) handle _ => "raised")
+      (* 0.3 * 255 = 76.5 and 0.7 * 255 = 178.5: ties go to the even byte *)
+      val () = Harness.checkString "ties go to even" ("#4cb280", C.toHexRgb (rgb (0.3,0.7,0.5)))
+      val () = Harness.check "pack: ties go to even"
+                 (C.pack (rgba (0.3,0.7,0.5,1.0)) = 0wx4CB280FF)
     in
       ()
     end

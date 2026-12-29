@@ -11,7 +11,7 @@ struct
   type lab  = { l : real, a : real, b : real }
   type lch  = { l : real, c : real, h : real }
 
-  (* NaN maps to 0.0, so everything downstream (Real.round) stays total. *)
+  (* NaN maps to 0.0, so everything downstream (roundEven) stays total. *)
   fun clamp01 (x : real) =
     if x > 1.0 then 1.0 else if x >= 0.0 then x else 0.0
   fun wrapHue h =
@@ -258,7 +258,17 @@ struct
     Real.abs (l1-l2) <= eps andalso Real.abs (a1-a2) <= eps
     andalso Real.abs (b1-b2) <= eps
 
-  fun toByte x = Word32.fromInt (Real.round (clamp01 x * 255.0))
+  (* Nearest int, ties to even, as the Basis defines Real.round; Poly/ML 5.9.2
+     on arm64 rounds ties away from zero. *)
+  fun roundEven (x : real) : int =
+    let
+      val n = Real.floor x
+      val frac = x - Real.fromInt n
+    in
+      if frac < 0.5 orelse (Real.== (frac, 0.5) andalso n mod 2 = 0) then n else n + 1
+    end
+
+  fun toByte x = Word32.fromInt (roundEven (clamp01 x * 255.0))
 
   fun pack ({r,g,b,a} : rgba) : Word32.word =
     let
@@ -327,13 +337,13 @@ struct
 
   fun toHex ({r,g,b,a} : rgba) =
     let
-      fun bv x = Real.round (clamp01 x * 255.0)
+      fun bv x = roundEven (clamp01 x * 255.0)
     in
       "#" ^ byteToHex (bv r) ^ byteToHex (bv g)
           ^ byteToHex (bv b) ^ byteToHex (bv a)
     end
   fun toHexRgb ({r,g,b} : rgb) =
-    let fun bv x = Real.round (clamp01 x * 255.0)
+    let fun bv x = roundEven (clamp01 x * 255.0)
     in "#" ^ byteToHex (bv r) ^ byteToHex (bv g) ^ byteToHex (bv b) end
 
   fun lerp ({r=r1,g=g1,b=b1,a=a1} : rgba, {r=r2,g=g2,b=b2,a=a2} : rgba, t) : rgba =
