@@ -11,10 +11,19 @@ struct
   type lab  = { l : real, a : real, b : real }
   type lch  = { l : real, c : real, h : real }
 
-  fun clamp01 (x : real) = if x < 0.0 then 0.0 else if x > 1.0 then 1.0 else x
+  (* NaN maps to 0.0, so everything downstream (Real.round) stays total. *)
+  fun clamp01 (x : real) =
+    if x > 1.0 then 1.0 else if x >= 0.0 then x else 0.0
   fun wrapHue h =
-    let val m = Real.rem (h, 360.0)
-    in if m < 0.0 then m + 360.0 else m end
+    if not (Real.isFinite h) then 0.0
+    else
+      let
+        val m = Real.rem (h, 360.0)
+        val w = if m < 0.0 then m + 360.0 else m
+      in
+        (* a tiny negative m makes the sum round to exactly 360.0 *)
+        if w >= 360.0 then 0.0 else w
+      end
 
   fun clampRgb ({r,g,b} : rgb) : rgb =
     { r = clamp01 r, g = clamp01 g, b = clamp01 b }
@@ -76,7 +85,9 @@ struct
       val l = (mx + mn) / 2.0
       val s =
         if Real.== (c, 0.0) then 0.0
-        else c / (1.0 - Real.abs (2.0 * l - 1.0))
+        (* c / (1 - |2l - 1|), written so nothing cancels near black/white *)
+        else if l <= 0.5 then c / (mx + mn)
+        else c / (2.0 - mx - mn)
     in
       { h = hueOf (r, g, b, mx, c), s = s, l = l }
     end
@@ -117,9 +128,11 @@ struct
   fun degToRad d = d * pi / 180.0
   fun radToDeg r = r * 180.0 / pi
 
-  (* D65 white point in the same [0,1]-Y scale the matrices below produce. *)
+  (* D65 white point in the same [0,1]-Y scale the matrices below produce. Each
+     value is the row sum of the sRGB -> XYZ matrix, so that r = g = b gives
+     equal ratios and hence a* = b* = 0; the published Y row sums to 1.0000001. *)
   val xn = 0.95047
-  val yn = 1.0
+  val yn = 1.0000001
   val zn = 1.08883
 
   (* CIE Lab nonlinearity and its inverse. delta = 6/29. *)
@@ -160,10 +173,14 @@ struct
       clampRgb (rgbToSrgb { r = r, g = g, b = bch })
     end
 
+  (* Chroma below this is rounding noise from `toLab` of a gray, not a color. *)
+  val achromatic = 1E~9
+
   fun labToLch ({l, a, b} : lab) : lch =
     let
       val c = Math.sqrt (a * a + b * b)
-      val h = if Real.== (c, 0.0) then 0.0 else wrapHue (radToDeg (Math.atan2 (b, a)))
+      val h = if c < achromatic then 0.0
+              else wrapHue (radToDeg (Math.atan2 (b, a)))
     in
       { l = l, c = c, h = h }
     end

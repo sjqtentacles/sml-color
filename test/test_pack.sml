@@ -69,6 +69,15 @@ struct
                  (not (Option.isSome (C.fromHex "#12345")))
       val () = Harness.check "wrong length (7) = NONE"
                  (not (Option.isSome (C.fromHex "#1234567")))
+
+      val _ = Harness.section "NaN channels pack as 0"
+      val nan = Real.posInf - Real.posInf
+      val () = Harness.check "pack NaN"
+                 ((C.pack (rgba (nan,1.0,nan,1.0)) = 0wx00FF00FF) handle _ => false)
+      val () = Harness.checkString "toHex NaN"
+                 ("#00ff0000", C.toHex (rgba (nan,1.0,0.0,nan)) handle _ => "raised")
+      val () = Harness.checkString "toHexRgb NaN"
+                 ("#0000ff", C.toHexRgb (rgb (nan,0.0,1.0)) handle _ => "raised")
     in
       ()
     end

@@ -18,7 +18,7 @@ ramps, encoded to PNG via the vendored `sml-image`.*
 
 ## Status
 
-- 136 assertions, green on MLton and Poly/ML.
+- 158 assertions, green on MLton and Poly/ML.
 - Basis-library only; deterministic across compilers.
 
 ## Install
@@ -85,7 +85,8 @@ val grey = Color.mix ( { r=0.0,g=0.0,b=0.0,a=1.0 }
 
 `toLab` / `fromLab` convert between sRGB and CIE L\*a\*b\* using the standard
 sRGB linearization, the sRGB→XYZ matrix and the D65 white point
-`(Xn, Yn, Zn) = (0.95047, 1.0, 1.08883)`. `toLch` / `fromLch` give the
+`(Xn, Yn, Zn) = (0.95047, 1.0, 1.08883)` (Yn is taken as the matrix's row sum,
+1.0000001, so grays come out neutral). `toLch` / `fromLch` give the
 cylindrical form (lightness, chroma, hue in degrees). `deltaE` measures the
 perceptual difference between two sRGB colors with CIE76 (Euclidean distance
 in Lab); `deltaE76` and `deltaE2000` operate directly on `lab` values.
@@ -100,7 +101,7 @@ val d   = Color.deltaE ( { r=0.0,g=0.0,b=0.0 }
 
 - Channels are reals in `[0, 1]`; hue in degrees `[0, 360)` (wrapped on input).
 - Achromatic colors (`s = 0`) report a canonical hue of `0`.
-- `pack` clamps to `[0, 1]` and rounds to the nearest byte.
+- `pack` clamps to `[0, 1]` (NaN counts as `0`) and rounds to the nearest byte.
 - `fromHex` accepts `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (leading `#`
   optional, case-insensitive); malformed input returns `NONE`.
 - `toHex` always emits canonical lowercase `#rrggbbaa`.
