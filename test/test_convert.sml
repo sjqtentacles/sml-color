@@ -105,19 +105,20 @@ struct
                    (C.approxRgb 1E~4 (c, C.fromLch (C.toLch c))))
         swatches
 
-      val _ = Harness.section "achromatic colors are neutral with hue 0"
+      val _ = Harness.section "achromatic colors have hue 0"
       fun gray v = rgb (v, v, v)
       val () = List.app
         (fn v =>
            let val {c, h, ...} = C.toLch (gray v)
            in Harness.check "toLch gray: chroma ~ 0, hue = 0"
-                (c < 1E~9 andalso Real.== (h, 0.0))
+                (c < 1E~4 andalso Real.== (h, 0.0))
            end)
         [0.0, 0.001, 0.2, 0.5, 0.75, 1.0]
-      val () = Harness.check "toLab white: L = 100"
-                 (Real.abs (#l (C.toLab (gray 1.0)) - 100.0) <= 1E~9)
+      (* Yn = 1 exactly, as in other CIE code: L = 116 * 1.0000001^(1/3) - 16 *)
+      val () = Harness.check "toLab white uses the standard Yn = 1"
+                 (Real.abs (#l (C.toLab (gray 1.0)) - 100.0000038667) <= 1E~9)
       val () = checkClose "small but real chroma keeps its hue"
-                 (90.0, #h (C.labToLch {l=50.0, a=0.0, b=1E~6}))
+                 (90.0, #h (C.labToLch {l=50.0, a=0.0, b=1E~3}))
 
       val _ = Harness.section "HSL saturation near black and white"
       val nearBlack = rgb (1E~17, 0.0, 0.0)

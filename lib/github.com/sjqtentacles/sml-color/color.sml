@@ -128,11 +128,9 @@ struct
   fun degToRad d = d * pi / 180.0
   fun radToDeg r = r * 180.0 / pi
 
-  (* D65 white point in the same [0,1]-Y scale the matrices below produce. Each
-     value is the row sum of the sRGB -> XYZ matrix, so that r = g = b gives
-     equal ratios and hence a* = b* = 0; the published Y row sums to 1.0000001. *)
+  (* D65 white point in the same [0,1]-Y scale the matrices below produce. *)
   val xn = 0.95047
-  val yn = 1.0000001
+  val yn = 1.0
   val zn = 1.08883
 
   (* CIE Lab nonlinearity and its inverse. delta = 6/29. *)
@@ -173,8 +171,10 @@ struct
       clampRgb (rgbToSrgb { r = r, g = g, b = bch })
     end
 
-  (* Chroma below this is rounding noise from `toLab` of a gray, not a color. *)
-  val achromatic = 1E~9
+  (* Chroma below this is not a color but the noise `toLab` leaves on a gray: up
+     to 1.8E~5, because the Y row of its matrix sums to 1.0000001, not 1. The
+     least saturated non-gray 8-bit color is far above it. *)
+  val achromatic = 1E~4
 
   fun labToLch ({l, a, b} : lab) : lch =
     let
