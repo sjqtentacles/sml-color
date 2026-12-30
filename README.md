@@ -18,7 +18,7 @@ ramps, encoded to PNG via the vendored `sml-image`.*
 
 ## Status
 
-- 136 assertions, green on MLton and Poly/ML.
+- 160 assertions, green on MLton and Poly/ML.
 - Basis-library only; deterministic across compilers.
 
 ## Install
@@ -100,7 +100,7 @@ val d   = Color.deltaE ( { r=0.0,g=0.0,b=0.0 }
 
 - Channels are reals in `[0, 1]`; hue in degrees `[0, 360)` (wrapped on input).
 - Achromatic colors (`s = 0`) report a canonical hue of `0`.
-- `pack` clamps to `[0, 1]` and rounds to the nearest byte.
+- `pack` clamps to `[0, 1]` (NaN counts as `0`) and rounds to the nearest byte.
 - `fromHex` accepts `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (leading `#`
   optional, case-insensitive); malformed input returns `NONE`.
 - `toHex` always emits canonical lowercase `#rrggbbaa`.

@@ -104,6 +104,48 @@ struct
         (fn c => Harness.check "rgb->lch->rgb"
                    (C.approxRgb 1E~4 (c, C.fromLch (C.toLch c))))
         swatches
+
+      val _ = Harness.section "achromatic colors have hue 0"
+      fun gray v = rgb (v, v, v)
+      val () = List.app
+        (fn v =>
+           let val {c, h, ...} = C.toLch (gray v)
+           in Harness.check "toLch gray: chroma ~ 0, hue = 0"
+                (c < 1E~4 andalso Real.== (h, 0.0))
+           end)
+        [0.0, 0.001, 0.2, 0.5, 0.75, 1.0]
+      (* Yn = 1 exactly, as in other CIE code: L = 116 * 1.0000001^(1/3) - 16 *)
+      val () = Harness.check "toLab white uses the standard Yn = 1"
+                 (Real.abs (#l (C.toLab (gray 1.0)) - 100.0000038667) <= 1E~9)
+      val () = checkClose "small but real chroma keeps its hue"
+                 (90.0, #h (C.labToLch {l=50.0, a=0.0, b=1E~3}))
+
+      val _ = Harness.section "HSL saturation near black and white"
+      val nearBlack = rgb (1E~17, 0.0, 0.0)
+      val () = checkClose "nearly black red: sat = 1" (1.0, #s (C.rgbToHsl nearBlack))
+      val () = checkRgb "nearly black red round-trips"
+                 (nearBlack, C.hslToRgb (C.rgbToHsl nearBlack))
+      val () = checkClose "nearly white yellow: sat = 1"
+                 (1.0, #s (C.rgbToHsl (rgb (1.0, 1.0, 1.0 - 1E~12))))
+      val () = checkClose "light color sat" (0.5, #s (C.rgbToHsl (rgb (0.9, 0.8, 0.7))))
+      val () = checkClose "dark color sat" (0.5, #s (C.rgbToHsl (rgb (0.3, 0.2, 0.1))))
+
+      val _ = Harness.section "hue stays in [0, 360)"
+      val () = Harness.check "rgbToHsv hue just below 0 wraps to 0"
+                 (Real.== (#h (C.rgbToHsv (rgb (1.0, 0.0, 1E~18))), 0.0))
+      val () = Harness.check "labToLch hue just below 0 wraps to 0"
+                 (Real.== (#h (C.labToLch {l=50.0, a=10.0, b= ~1E~18}), 0.0))
+      val () = checkClose "a representable negative hue still wraps up"
+                 (359.4, #h (C.rgbToHsv (rgb (1.0, 0.0, 0.01))))
+
+      val _ = Harness.section "non-finite input"
+      val nan = Real.posInf - Real.posInf
+      val () = checkRgb "infinite hue reads as hue 0"
+                 (rgb (1.0,0.0,0.0), C.hsvToRgb {h=Real.posInf, s=1.0, v=1.0})
+      val () = checkRgb "NaN hue reads as hue 0"
+                 (rgb (1.0,0.0,0.0), C.hslToRgb {h=nan, s=1.0, l=0.5})
+      val () = checkRgb "clampRgb maps NaN to 0, infinities to the ends"
+                 (rgb (0.0, 1.0, 0.0), C.clampRgb (rgb (nan, Real.posInf, Real.negInf)))
     in
       ()
     end
