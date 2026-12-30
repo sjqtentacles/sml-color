@@ -18,7 +18,7 @@ ramps, encoded to PNG via the vendored `sml-image`.*
 
 ## Status
 
-- 158 assertions, green on MLton and Poly/ML.
+- 160 assertions, green on MLton and Poly/ML.
 - Basis-library only; deterministic across compilers.
 
 ## Install
