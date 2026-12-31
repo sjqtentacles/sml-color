@@ -5,8 +5,16 @@
 val width = 512
 val height = 512
 
+(* Nearest byte, ties to even. Written with Real.floor because Real.round
+   rounds ties away from zero on Poly/ML 5.9.2 arm64, which made the two
+   compilers write different PNGs. *)
 fun toI v =
-  let val n = Real.round (v * 255.0)
+  let
+    val x = v * 255.0
+    val f = Real.floor x
+    val frac = x - Real.fromInt f
+    val n = if frac < 0.5 orelse (Real.== (frac, 0.5) andalso f mod 2 = 0)
+            then f else f + 1
   in if n < 0 then 0 else if n > 255 then 255 else n end
 
 fun hsv (h, s, v) =

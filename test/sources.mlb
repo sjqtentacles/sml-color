@@ -10,5 +10,13 @@ test_convert.sml
 test_gamma.sml
 test_pack.sml
 test_interp.sml
+test_reference.sml
+test_blend.sml
+test_spaces.sml
+test_access.sml
+test_gradient.sml
+test_css.sml
+test_formats.sml
+test_props.sml
 entry.sml
 main.sml
