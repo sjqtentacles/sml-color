@@ -6,6 +6,14 @@ fun runAllSuites () =
   ; GammaTests.run ()
   ; PackTests.run ()
   ; InterpTests.run ()
+  ; ReferenceTests.run ()
+  ; BlendTests.run ()
+  ; SpacesTests.run ()
+  ; AccessTests.run ()
+  ; GradientTests.run ()
+  ; CssTests.run ()
+  ; FormatTests.run ()
+  ; PropTests.run ()
   ; Harness.run () )
 
 fun main () =

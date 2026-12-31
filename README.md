@@ -2,13 +2,19 @@
 
 [![CI](https://github.com/sjqtentacles/sml-color/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-color/actions/workflows/ci.yml)
 
-Pure Standard ML color-space math: RGB/RGBA, HSV, HSL, sRGB gamma, 32-bit
-packing, and hex parsing/printing — **no FFI, no external dependencies**, and
-byte-identical under both [MLton](http://mlton.org/) and
-[Poly/ML](https://www.polyml.org/).
+Pure Standard ML color-space math: RGB/RGBA, HSV, HSL, HWB, CMYK, sRGB gamma,
+CIELAB, Oklab, alpha compositing and blend modes, interpolation and gradients
+in eight spaces, gamut mapping, WCAG contrast, CSS color strings, packing and
+hex — **no FFI, no external dependencies**, tested under both
+[MLton](http://mlton.org/) and [Poly/ML](https://www.polyml.org/) with
+byte-identical test output.
 
 Everything is a total, deterministic function over reals in `[0, 1]` (hue in
-degrees), so conversions and round-trips behave identically on both compilers.
+degrees). Functions built from plain arithmetic (HSV, HSL, HWB, packing, hex,
+CSS strings, compositing) agree bit for bit on both compilers, for hues below
+1E15 in magnitude; those that go
+through `Math.pow` / `atan2` / `sin` / `cos` (gamma, Lab, Oklab, CIEDE2000)
+inherit the host libm, so compare them with a tolerance.
 
 ![sml-color demo](assets/wheel.png)
 
@@ -18,7 +24,7 @@ ramps, encoded to PNG via the vendored `sml-image`.*
 
 ## Status
 
-- 160 assertions, green on MLton and Poly/ML.
+- 1266 assertions, green on MLton and Poly/ML.
 - Basis-library only; deterministic across compilers.
 
 ## Install
@@ -64,22 +70,42 @@ val s = Color.toHex c                    (* "#ff0000ff", canonical lowercase *)
 (* interpolation *)
 val grey = Color.mix ( { r=0.0,g=0.0,b=0.0,a=1.0 }
                      , { r=1.0,g=1.0,b=1.0,a=1.0 }, 0.5 )
+
+(* CSS strings *)
+val SOME teal = Color.parseCss "hsl(180, 100%, 25%)"
+val css  = Color.toCss { r = 1.0, g = 0.0, b = 0.0, a = 0.5 }  (* "rgba(255, 0, 0, 0.5)" *)
+
+(* compositing and contrast *)
+val out  = Color.over ( { r=1.0,g=0.0,b=0.0,a=0.5 }             (* source *)
+                      , { r=0.0,g=0.0,b=1.0,a=1.0 } )           (* backdrop *)
+val text = Color.bestTextColor { r = 0.0, g = 0.0, b = 0.5 }    (* white *)
 ```
 
 ## What's inside
 
 | Group | Functions |
 | --- | --- |
-| Types | `rgb`, `rgba`, `hsv`, `hsl`, `lab`, `lch` (records of reals) |
-| Clamp | `clampRgb`, `clampRgba`, `rgbToRgba`, `rgbaToRgb` |
-| Conversions | `rgbToHsv`, `hsvToRgb`, `rgbToHsl`, `hslToRgb` |
-| CIELAB | `toLab`, `fromLab`, `toLch`, `fromLch`, `labToLch`, `lchToLab` |
-| Difference | `deltaE76`, `deltaE2000`, `deltaE` (sRGB CIE76) |
+| Types | `rgb`, `rgba`, `hsv`, `hsl`, `hwb`, `cmyk`, `lab`, `lch` (records of reals) |
+| Clamp | `clampRgb`, `clampRgba`, `clampHsv`, `clampHsl`, `wrapHue`, `rgbToRgba`, `rgbaToRgb` |
+| Conversions | `rgbToHsv`, `hsvToRgb`, `rgbToHsl`, `hslToRgb`, `rgbToHwb`, `hwbToRgb`, `rgbToCmyk`, `cmykToRgb` |
+| CIELAB | `toLab`, `fromLab`, `toLch`, `fromLch`, `labToLch`, `lchToLab`, `fromLabUnclamped`, `fromLchUnclamped` |
+| Oklab | `toOklab`, `fromOklab`, `toOklch`, `fromOklch` |
+| Difference | `deltaE76`, `deltaE2000`, `deltaE` (sRGB CIE76), `deltaEOK` |
+| Gamut | `inGamut`, `gamutMap` (CSS Color 4 chroma reduction) |
 | Gamma | `srgbToLinear`, `linearToSrgb`, `rgbToLinear`, `rgbToSrgb` |
-| Packing | `pack`, `unpack` (`Word32`, order `0xRRGGBBAA`) |
-| Hex | `fromHex`, `toHex`, `toHexRgb` |
-| Interpolation | `lerp` (unclamped), `mix` (clamps `t`) |
+| Compositing | `premultiply`, `unpremultiply`, `over`, `overLinear`, `composite` (Porter-Duff), `blend` (16 W3C blend modes) |
+| Interpolation | `lerp` (unclamped), `mix` (clamps `t`), `lerpRgb`, `mixPremul`, `mixIn` (space + hue arc), `gradient`, `samples` |
+| Contrast | `relativeLuminance`, `contrastRatio`, `meetsAA`, `meetsAAA`, `bestTextColor` |
+| Manipulation | `withAlpha`, `invert`, `grayscale`, `rotateHue`, `complement`, `lighten`, `darken`, `saturate`, `desaturate`, `tint`, `shade`, `tone` |
+| Harmonies | `analogous`, `triadic`, `tetradic`, `splitComplementary` |
+| CSS strings | `parseCss`, `toCss`, `fromName`, `toName`, `namedColors` |
+| Packing | `pack`, `unpack` (`0xRRGGBBAA`), `packArgb`, `packAbgr`, `packBgra` and their `unpack`s, `packRgb565`, `unpackRgb565` |
+| Bytes | `toBytes`, `fromBytes` (`Word8`), `toInts`, `fromInts` (0-255) |
+| Hex | `fromHex`, `toHex`, `toHexRgb`, `toHexShort` |
 | Comparison | `approx`, `approxRgb`, `approxLab` |
+
+The signature, [`color.sig`](lib/github.com/sjqtentacles/sml-color/color.sig),
+documents every function.
 
 ### CIELAB and color difference
 
@@ -96,11 +122,100 @@ val d   = Color.deltaE ( { r=0.0,g=0.0,b=0.0 }
                        , { r=1.0,g=1.0,b=1.0 } )        (* ~100.0 *)
 ```
 
+### Oklab, gamut mapping
+
+`toOklab` / `toOklch` use Björn Ottosson's Oklab (the `oklab()` / `oklch()` of
+CSS Color 4) and reuse the `lab` / `lch` records with `L` in `[0, 1]`.
+`fromLab` and `fromLch` hard-clamp out-of-gamut channels, which shifts hue and
+lightness; `gamutMap` instead reduces chroma until the color fits, and
+`fromLabUnclamped` returns the raw channels so you can test `inGamut` yourself.
+
+```sml
+val ok   = Color.toOklch { r = 1.0, g = 0.0, b = 0.0 }       (* ~(0.628, 0.258, 29.2) *)
+val vivid = { l = 50.0, c = 130.0, h = 140.0 }               (* CIE LCh, outside sRGB *)
+val hard = Color.fromLch vivid                               (* clamped per channel *)
+val soft = Color.gamutMap vivid                              (* same hue, less chroma *)
+```
+
+### Compositing and blending
+
+Colors carry straight (non-premultiplied) alpha. `over (source, backdrop)` is
+source-over; `composite` takes any Porter-Duff operator and `blend` any W3C
+blend mode, both as `(source, backdrop)`. `mix` interpolates channels
+directly, so fading to transparent black darkens the color on the way;
+`mixPremul` and `mixIn` interpolate premultiplied and do not.
+
+```sml
+val red   = { r = 1.0, g = 0.0, b = 0.0, a = 1.0 }
+val clear = { r = 0.0, g = 0.0, b = 0.0, a = 0.0 }
+val a = Color.mix       (red, clear, 0.5)     (* { r=0.5, g=0, b=0, a=0.5 } *)
+val b = Color.mixPremul (red, clear, 0.5)     (* { r=1.0, g=0, b=0, a=0.5 } *)
+
+val m = Color.blend Color.Multiply (red, { r=0.5, g=0.5, b=0.5, a=1.0 })
+val x = Color.composite Color.SourceIn (red, { r=0.0, g=0.0, b=1.0, a=0.25 })
+```
+
+### Interpolation in a chosen space
+
+`mixIn space arc (c1, c2, t)` interpolates in `Srgb`, `LinearSrgb`, `Hsl`,
+`Hsv`, `Lab`, `Lch`, `Oklab` or `Oklch`; `arc` (`Shorter`, `Longer`,
+`Increasing`, `Decreasing`) picks the way round the hue circle in the four
+cylindrical spaces. `gradient` does the same over a sorted list of stops and
+`samples` evaluates any `real -> 'a` at evenly spaced points.
+
+```sml
+val blue = { r = 0.0, g = 0.0, b = 1.0, a = 1.0 }
+val mid  = Color.mixIn Color.Oklch Color.Shorter (red, blue, 0.5)
+val ramp = Color.gradient Color.Oklab [ (0.0, red), (0.5, clear), (1.0, blue) ]
+val five = Color.samples 5 ramp               (* ramp at 0, 0.25, 0.5, 0.75, 1 *)
+```
+
+The result is not clamped: `Lab`, `Lch`, `Oklab` and `Oklch` can leave sRGB
+between two in-gamut colors, so finish with `clampRgba` when you need bytes
+(`pack`, `toHex` and `toCss` clamp for you). `gradient` raises
+`Color.EmptyGradient` on an empty stop list; nothing else in the library
+raises.
+
+### Contrast and manipulation
+
+```sml
+val navy  = { r = 0.0, g = 0.0, b = 0.5 }
+val white = { r = 1.0, g = 1.0, b = 1.0 }
+val k   = Color.contrastRatio (navy, white)                (* ~16.0 *)
+val ok  = Color.meetsAA { large = false } (navy, white)    (* true: needs 4.5 *)
+val fg  = Color.bestTextColor navy                         (* white *)
+
+val lighter = Color.lighten 0.2 navy          (* HSL lightness + 0.2 *)
+val pastel  = Color.tint 0.6 navy             (* 60% of the way to white *)
+val scheme  = Color.triadic navy              (* [navy, +120 degrees, +240 degrees] *)
+```
+
+### CSS strings and packed formats
+
+`parseCss` reads hex (the `#` is required), the 148 named colors plus
+`transparent`, and the comma-separated `rgb()` / `rgba()` / `hsl()` / `hsla()`
+forms with numbers, percentages and an optional alpha; `toCss` writes
+`rgb(r, g, b)` or `rgba(r, g, b, a)`. The space-separated CSS Color 4 syntax
+is not parsed.
+
+```sml
+val SOME c  = Color.parseCss "rgba(255, 99, 71, 50%)"
+val SOME n  = Color.toName (valOf (Color.fromName "Tomato"))    (* "tomato" *)
+val short   = Color.toHexShort { r=1.0, g=0.0, b=0.0, a=1.0 }   (* "#f00" *)
+val argb    = Color.packArgb   { r=1.0, g=0.0, b=0.0, a=1.0 }   (* 0xFFFF0000 *)
+val rgb565  = Color.packRgb565 { r=1.0, g=0.0, b=0.0 }          (* 0xF800 *)
+val (r, g, b, a) = Color.toInts c                               (* (255, 99, 71, 128) *)
+```
+
 ### Conventions
 
 - Channels are reals in `[0, 1]`; hue in degrees `[0, 360)` (wrapped on input).
 - Achromatic colors (`s = 0`) report a canonical hue of `0`.
-- `pack` clamps to `[0, 1]` (NaN counts as `0`) and rounds to the nearest byte.
+- `pack` and every other byte conversion clamp to `[0, 1]` (NaN counts as `0`)
+  and round to the nearest byte, ties to even.
+- Two-color operations take `(source, backdrop)` or `(from, to, t)`.
+- Oklab reuses the `lab` / `lch` records; nothing marks a record as CIE or OK,
+  or an `rgb` as sRGB-encoded or linear. Keep track of which you hold.
 - `fromHex` accepts `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` (leading `#`
   optional, case-insensitive); malformed input returns `NONE`.
 - `toHex` always emits canonical lowercase `#rrggbbaa`.
@@ -108,9 +223,11 @@ val d   = Color.deltaE ( { r=0.0,g=0.0,b=0.0 }
 ## Build & test
 
 ```
-make test        # MLton
-make test-poly   # Poly/ML
-make all-tests   # both
+make test              # MLton
+make test-poly         # Poly/ML
+make verify-identical  # both, and their output must match byte for byte
+make all-tests         # all three
+make example           # regenerate assets/wheel.png
 make clean
 ```
 
